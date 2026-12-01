@@ -1,16 +1,16 @@
-# Pessimistic Prism
+# Pessimism Prism
 
 A miserable little oracle: **80 generic predictions and 288 job-specific predictions across 24 professions**. Original rude, occasionally sweary, mildly gross comedy about minor inconveniences. No accounts, trackers, remote fonts, or runtime dependencies.
 
-**Site address once Pages is enabled:** https://kinghaigy.github.io/pessimistic-prism/
+**Live:** https://kinghaigy.github.io/pessimistic-prism/
 
 ## Meet the void
 
-The page starts completely black. After 1.6 seconds, a prediction drifts into view; understated controls follow. Shake your phone, tap the darkness, or focus it and press Space/Enter for another. Repeated movement triggers a shake; a single bump does not. A short cooldown prevents a flurry of predictions.
+The page starts completely black. After 1.6 seconds, a white triangle rises from the darkness, rotating from a blurred, distant shape into focus against the glass. Black text is sized to fit inside the triangle; no logo, instructions, or controls are displayed. Shake your phone, tap the darkness, or focus it and press Space/Enter for another. Repeated movement triggers a shake; a single bump does not. A short cooldown lets each transformation finish.
 
-After three user-requested predictions, the void asks for your profession. Choose one to mix targeted annoyances with the general pool, or decline. Each pool is shuffled and exhausted before repeating, with no immediate repeat across refills. Change or remove the profession using the footer. The choice and dismissal are saved only in this browser; blocked storage triggers a notice and choices work for the current visit.
+After three user-requested predictions, the void asks for your profession. Choose one to mix targeted annoyances with the general pool, or decline. Each pool is shuffled and exhausted before repeating, with no immediate repeat across refills. Long-press/right-click the darkness or focus it and press P to change or remove the profession. The choice and dismissal are saved only in this browser; blocked storage triggers an accessible announcement and choices work for the current visit. The original browser storage key is preserved so existing choices survive the rebrand.
 
-iOS requires tapping **Enable shaking** before the browser can request motion permission. Other supported browsers listen automatically. HTTPS and device/browser support are required; permission denial, absent sensors, and desktops retain tap/keyboard controls. Hold on to your phone. Physical shaking sensitivity varies by device; automated checks use synthetic sensor events, not physical hardware.
+Motion listeners are installed immediately at startup. Browsers without a permission gate can shake from the start, even before the first automatic fortune. iOS requires a user gesture and native permission approval: the first tap in the darkness requests permission, without an extra enable button. A website cannot bypass that restriction or request permission from a shake. Denials/errors are announced accessibly without adding visible UI; tap/keyboard remain available. HTTPS and device/browser support are required. Hold on to your phone. Physical shaking sensitivity varies by device; automated checks use synthetic sensor events, not physical hardware.
 
 The app respects reduced-motion preferences and uses native controls, a keyboard-accessible dialog, a labelled selector, and live announcements. Predictions are jokes, not advice.
 
@@ -35,11 +35,7 @@ npm run test:browser
 
 ## Publish on GitHub Pages
 
-The session that created this app could write repository contents but GitHub denied its request to enable Pages (`403 Resource not accessible by integration`). A repository administrator needs to complete this one-time setup:
-
-1. Open **Settings > Pages** and select **GitHub Actions** as the source.
-2. Open **Actions > Verify and publish > Run workflow**, select `main`, and run it.
-3. Wait for the `deploy` job to finish, then open the site address above.
+Pages uses **GitHub Actions** as its source. Open **Actions > Verify and publish > Run workflow**, select `main`, and run it. Wait for the `deploy` job to finish, then open the site address above.
 
 Pushes and pull requests run checks automatically. Deployment runs only when the workflow is manually triggered, after the checks pass. Only static app files are published. Relative paths support the repository subpath.
 

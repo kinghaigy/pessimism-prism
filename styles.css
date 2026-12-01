@@ -8,99 +8,73 @@
 }
 
 * { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 280px;
-  min-height: 100svh;
-  background: #000;
-}
-
+body { margin: 0; min-width: 240px; background: #000; }
 button, select { font: inherit; }
 button { cursor: pointer; }
-[hidden] { display: none !important; }
-
-button:focus-visible, select:focus-visible, main:focus-visible {
-  outline: 2px solid #c5b5e5;
-  outline-offset: 6px;
-}
+button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 
 #void {
-  flex: 1;
-  min-height: calc(100svh - 145px);
+  min-height: 100svh;
   display: grid;
   place-items: center;
-  padding: max(42px, env(safe-area-inset-top)) 28px 20px;
-  cursor: pointer;
+  overflow: hidden;
+  perspective: 900px;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
 }
 
-.oracle {
-  width: min(100%, 780px);
-  text-align: center;
+#fortune-stage {
+  width: min(96vw, 85svh, 620px);
+  aspect-ratio: 10 / 9;
+  position: relative;
+  visibility: hidden;
+  transform-style: preserve-3d;
   pointer-events: none;
 }
 
-.identity {
+#triangle { display: block; width: 100%; height: 100%; overflow: visible; }
+#fortune { font-family: Arial, Helvetica, sans-serif; font-weight: 700; }
+#fortune-stage.arriving { visibility: visible; animation: surface 2.2s cubic-bezier(0.16, 0.8, 0.25, 1) both; }
+
+#fortune-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(8% 8.889%, 92% 8.889%, 50% 89.778%);
+  background: linear-gradient(130deg, transparent 30%, rgb(255 255 255 / 55%) 46%, transparent 60%);
   opacity: 0;
-  color: #9990a5;
-  transition: opacity 2.4s ease;
 }
 
-.awakened .identity { opacity: 1; }
-.identity p { margin: 19px 0 42px; font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; }
-.prism { width: 43px; height: 40px; stroke: #9c88b9; stroke-width: 0.8; }
+#fortune-stage.arriving::after { animation: glass 2.2s ease-out both; }
 
-#fortune-stage { min-height: 205px; }
-
-#fortune {
-  margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(29px, 5.3vw, 57px);
-  font-weight: 400;
-  line-height: 1.24;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
+@keyframes surface {
+  0% { opacity: 0; filter: blur(24px) brightness(0.15); transform: translate3d(-12px, 70px, -360px) rotateX(38deg) rotateY(-22deg) rotateZ(-19deg); }
+  45% { opacity: 0.65; filter: blur(9px) brightness(0.65); }
+  78% { opacity: 1; filter: blur(1px) brightness(0.95); transform: translate3d(0, -3px, 12px) rotateX(-2deg) rotateY(3deg) rotateZ(2deg); }
+  100% { opacity: 1; filter: blur(0) brightness(1); transform: translate3d(0, 0, 0) rotateX(0) rotateY(0) rotateZ(0); }
 }
 
-#fortune-stage.arriving { animation: emerge 1.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
-#provenance { margin: 28px 0 0; color: #a399ad; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
-
-@keyframes emerge {
-  from { opacity: 0; filter: blur(14px); transform: translateY(28px) scale(0.97); }
-  to { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+@keyframes glass {
+  0%, 35% { opacity: 0; transform: translateX(-8%); }
+  65% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateX(8%); }
 }
 
-footer {
-  width: 100%;
-  min-height: 145px;
-  padding: 18px 22px max(24px, env(safe-area-inset-bottom));
-  text-align: center;
-  opacity: 0;
-  transition: opacity 1.8s ease;
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
-footer.visible { opacity: 1; }
-#hint { margin: 0 0 15px; color: #a399ad; font-size: 12px; }
-.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; }
-.actions button, .skip { min-height: 44px; padding: 10px 0; border: 0; background: none; color: #b6a8c9; font-size: 11px; }
-.actions button:hover, .skip:hover { color: #fff; }
-#status { max-width: 460px; margin: 8px auto 0; color: #c5b5d5; font-size: 12px; }
-#status:empty { display: none; }
-
-dialog {
-  width: min(440px, calc(100% - 32px));
-  max-height: calc(100svh - 40px);
-  padding: 34px 28px 25px;
-  border: 1px solid #39333f;
-  border-radius: 12px;
-  background: #0b090d;
-  color: #eee9f2;
-  text-align: center;
-}
-
+dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 40px); padding: 34px 28px 25px; border: 1px solid #39333f; border-radius: 12px; background: #0b090d; color: #eee9f2; text-align: center; }
 dialog::backdrop { background: rgb(0 0 0 / 88%); backdrop-filter: blur(9px); }
 .eyebrow { color: #b5a2cf; font-size: 9px; letter-spacing: 0.2em; }
 h1 { margin: 20px 0 12px; font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 34px; letter-spacing: -0.04em; }
@@ -108,17 +82,11 @@ h1 { margin: 20px 0 12px; font-family: Georgia, "Times New Roman", serif; font-w
 label { display: block; margin-bottom: 10px; color: #b8afc2; text-align: left; font-size: 12px; }
 select { width: 100%; padding: 14px 10px; border: 1px solid #49414f; border-radius: 5px; background: #16121b; color: #eee9f2; font-size: 14px; }
 .submit { width: 100%; min-height: 48px; margin-top: 15px; padding: 13px 10px; border: 1px solid #cdbfe0; border-radius: 5px; background: #d3c4e6; color: #17101e; font-size: 13px; font-weight: 600; }
-.submit:hover { background: #e7daf6; }
-.skip { margin-top: 10px; }
+.skip { min-height: 44px; margin-top: 10px; padding: 10px 0; border: 0; background: none; color: #b6a8c9; font-size: 11px; }
 .fine-print { margin-bottom: 0; color: #a399ad; font-size: 10px; line-height: 1.7; }
 noscript { position: fixed; inset: 30% 20px auto; text-align: center; }
 
-@media (max-width: 420px) {
-  #void { padding-inline: 25px; }
-  .identity p { margin-bottom: 35px; }
-  #fortune-stage { min-height: 220px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  #fortune-stage.arriving, #fortune-stage.arriving::after { animation: none; }
 }
