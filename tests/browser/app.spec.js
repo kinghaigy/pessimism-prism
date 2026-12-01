@@ -365,6 +365,64 @@ test("continued shaking holds the triangle back, scales bubbles, and renews scre
   expect(await page.evaluate(() => window.wakeReleases)).toBe(1);
 });
 
+test("first motion makes bubbles and continued shaking builds bounded foam that clears", async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  async function motion(x) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(120);
+  }
+  await motion(0);
+  await motion(6);
+  const { firstCount, introVisible } = await page.evaluate(() => {
+    const bubbles = document.querySelectorAll(".bubble");
+    if (bubbles[0]) bubbles[0].dataset.first = "true";
+    const introVisible = !document.getElementById("intro").hidden;
+    const event = new Event("devicemotion");
+    event.acceleration = { x: -6, y: 0, z: 0 };
+    window.dispatchEvent(event);
+    return { firstCount: bubbles.length, introVisible };
+  });
+  expect(firstCount).toBeGreaterThan(0);
+  expect(introVisible).toBe(true);
+  await page.clock.runFor(120);
+  expect(await page.locator(".bubble").count()).toBeGreaterThan(firstCount);
+  await expect(page.locator('[data-first="true"]')).toHaveCount(1);
+  for (let i = 0; i < 30; i++) await motion(i % 2 ? 30 : -30);
+  const foamyCount = await page.locator(".bubble").count();
+  expect(foamyCount).toBeGreaterThan(150);
+  expect(foamyCount).toBeLessThanOrEqual(240);
+  await expect(page.locator("#fortune-stage")).toHaveCSS("visibility", "hidden");
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune")).not.toBeEmpty();
+  expect(await page.locator(".bubble").count()).toBeGreaterThan(0);
+  await page.clock.runFor(4500);
+  await expect(page.locator(".bubble")).toHaveCount(0);
+});
+
+test("reduced motion suppresses foam on the first impulse", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  for (const x of [0, 6, -6]) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(120);
+  }
+  await expect(page.locator(".bubble")).toHaveCount(0);
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune")).not.toBeEmpty();
+});
+
 for (const mode of ["unsupported", "denied"]) {
   test(`screen wake ${mode} reports the limitation without breaking fortunes`, async ({ page }) => {
     await page.addInitScript((mode) => {

@@ -127,25 +127,32 @@ function between(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function makeBubbles(count = 12) {
+function makeBubbles(count = 12, append = false) {
   const bubbles = $("bubbles");
-  bubbles.replaceChildren();
+  if (!append) bubbles.replaceChildren();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const limit = 240;
+  while (bubbles.childElementCount + count > limit && bubbles.firstElementChild) {
+    bubbles.firstElementChild.remove();
+  }
+  count = Math.min(count, limit);
+  const batch = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const bubble = document.createElement("span");
     bubble.className = "bubble";
     bubble.style.setProperty("--x", `${between(8, 92)}%`);
-    bubble.style.setProperty("--y", `${between(35, 95)}%`);
-    bubble.style.setProperty("--size", `${between(5, 23)}px`);
-    bubble.style.setProperty("--duration", `${between(1.5, 3)}s`);
-    bubble.style.setProperty("--delay", `${between(0, 0.7)}s`);
+    bubble.style.setProperty("--y", `${between(20, 105)}%`);
+    bubble.style.setProperty("--size", `${between(5, 32)}px`);
+    bubble.style.setProperty("--duration", `${between(2, 4)}s`);
+    bubble.style.setProperty("--delay", `${between(0, 0.15)}s`);
     bubble.style.setProperty("--drift", `${between(-50, 50)}px`);
     bubble.addEventListener("animationend", () => bubble.remove(), { once: true });
-    bubbles.append(bubble);
+    batch.append(bubble);
   }
+  bubbles.append(batch);
 }
 
-function draw(userInitiated = true) {
+function draw(userInitiated = true, preserveBubbles = false) {
   if (dialog.open || document.hidden || shaking) return;
   if (userInitiated) keepScreenAwake();
   clearTimeout(initialTimer);
@@ -167,7 +174,7 @@ function draw(userInitiated = true) {
     void stage.offsetWidth;
     stage.classList.add("leaving");
   }
-  makeBubbles();
+  if (!preserveBubbles) makeBubbles();
   const arrive = () => {
     const angle = between(-30, 30);
     stage.style.setProperty("--angle", `${angle}deg`);
@@ -233,17 +240,19 @@ function stir(intensity = 5) {
     $("intro").hidden = true;
   }
   keepScreenAwake();
-  makeBubbles(Math.min(64, Math.round(8 + intensity * 1.5)));
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
     shaking = false;
-    draw();
+    draw(true, true);
   }, 650);
 }
 
 const shake = createShakeDetector((intensity) => stir(intensity), {
   cooldown: 0,
-  onImpulse: (intensity) => { if (shaking) stir(intensity); }
+  onImpulse: (intensity) => {
+    makeBubbles(Math.min(70, Math.round(14 + intensity * 1.5)), true);
+    if (shaking) stir(intensity);
+  }
 });
 function onMotion(event) {
   if (!document.hidden && !dialog.open) {
