@@ -10,6 +10,8 @@ const select = $("profession");
 const oracle = createOracle();
 let preferences = { professions: [], asked: false };
 let storageNotice = "";
+let wakeNotice = "";
+let statusMessage = "";
 let userDraws = 0;
 let initialTimer;
 let promptTimer;
@@ -18,9 +20,62 @@ let hasFortune = false;
 let motionEnabled = false;
 let permissionPending = false;
 let permissionAttempted = false;
+let wakeLock;
+let wakePending = false;
+let wakeTimer;
+let wakeUntil = 0;
+let wakeFailed = false;
+let shaking = false;
+let settleTimer;
 
 function notify(message) {
-  $("status").textContent = [message, storageNotice].filter(Boolean).join(" ");
+  if (message !== undefined) statusMessage = message;
+  $("status").textContent = [statusMessage, storageNotice, wakeNotice].filter(Boolean).join(" ");
+}
+
+async function keepScreenAwake() {
+  if (document.hidden) return;
+  wakeUntil = performance.now() + 30000;
+  clearTimeout(wakeTimer);
+  wakeTimer = setTimeout(releaseScreen, 30000);
+  if (!navigator.wakeLock) {
+    wakeNotice = "Keeping the screen awake isn't supported here. Your device's normal screen timeout still applies.";
+    notify();
+    return;
+  }
+  if (wakeLock || wakePending || wakeFailed) return;
+  wakePending = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    wakeLock = lock;
+    wakeNotice = "";
+    notify();
+    lock.addEventListener?.("release", () => {
+      if (wakeLock === lock) wakeLock = undefined;
+    });
+    if (document.hidden || performance.now() >= wakeUntil) await releaseScreen();
+  } catch (error) {
+    wakeFailed = true;
+    console.warn("Pessimism Prism could not keep the screen awake:", error);
+    wakeNotice = "Screen wake access was denied or unavailable. Your device's normal screen timeout still applies.";
+    notify();
+  } finally {
+    wakePending = false;
+  }
+}
+
+async function releaseScreen() {
+  wakeUntil = 0;
+  const lock = wakeLock;
+  wakeLock = undefined;
+  if (!lock) return;
+  try {
+    await lock.release();
+  } catch (error) {
+    console.warn("Pessimism Prism could not release the screen wake lock:", error);
+    wakeNotice = "Screen wake lock couldn't be released. Switching away from this page releases it.";
+    notify();
+  }
 }
 
 try {
@@ -72,11 +127,11 @@ function between(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function makeBubbles() {
+function makeBubbles(count = 12) {
   const bubbles = $("bubbles");
   bubbles.replaceChildren();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < count; i++) {
     const bubble = document.createElement("span");
     bubble.className = "bubble";
     bubble.style.setProperty("--x", `${between(8, 92)}%`);
@@ -91,7 +146,8 @@ function makeBubbles() {
 }
 
 function draw(userInitiated = true) {
-  if (dialog.open || document.hidden) return;
+  if (dialog.open || document.hidden || shaking) return;
+  if (userInitiated) keepScreenAwake();
   clearTimeout(initialTimer);
   clearTimeout(transitionTimer);
   if (userInitiated) $("intro").hidden = true;
@@ -113,7 +169,7 @@ function draw(userInitiated = true) {
   }
   makeBubbles();
   const arrive = () => {
-    const angle = between(0, 360);
+    const angle = between(-30, 30);
     stage.style.setProperty("--angle", `${angle}deg`);
     stage.style.setProperty("--rest-tilt-x", `${between(-9, 9)}deg`);
     stage.style.setProperty("--rest-tilt-y", `${between(-9, 9)}deg`);
@@ -144,7 +200,11 @@ function draw(userInitiated = true) {
   }
 }
 
-voidElement.addEventListener("pointerdown", enableMotion);
+voidElement.addEventListener("pointerdown", () => {
+  enableMotion();
+  wakeFailed = false;
+  keepScreenAwake();
+});
 voidElement.addEventListener("click", () => draw());
 voidElement.addEventListener("contextmenu", (event) => {
   event.preventDefault();
@@ -162,7 +222,29 @@ voidElement.addEventListener("keydown", (event) => {
   }
 });
 
-const shake = createShakeDetector(() => draw());
+function stir(intensity = 5) {
+  if (!shaking) {
+    shaking = true;
+    clearTimeout(initialTimer);
+    clearTimeout(transitionTimer);
+    clearTimeout(promptTimer);
+    stage.classList.remove("arriving", "leaving");
+    hasFortune = false;
+    $("intro").hidden = true;
+  }
+  keepScreenAwake();
+  makeBubbles(Math.min(64, Math.round(8 + intensity * 1.5)));
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    shaking = false;
+    draw();
+  }, 650);
+}
+
+const shake = createShakeDetector((intensity) => stir(intensity), {
+  cooldown: 0,
+  onImpulse: (intensity) => { if (shaking) stir(intensity); }
+});
 function onMotion(event) {
   if (!document.hidden && !dialog.open) {
     const acceleration = event.acceleration;
@@ -227,7 +309,14 @@ dialog.addEventListener("cancel", dismissPrompt);
 dialog.addEventListener("close", () => shake.reset());
 document.addEventListener("visibilitychange", () => {
   shake.reset();
-  if (document.hidden) clearTimeout(promptTimer);
+  if (document.hidden) {
+    clearTimeout(promptTimer);
+    clearTimeout(settleTimer);
+    clearTimeout(transitionTimer);
+    shaking = false;
+    clearTimeout(wakeTimer);
+    releaseScreen();
+  }
 });
 
 initialTimer = setTimeout(() => draw(false), 1600);

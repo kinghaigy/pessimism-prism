@@ -50,6 +50,7 @@ export function createShakeDetector(onShake, {
   windowMs = 850,
   minGap = 90,
   maxGap = 250,
+  onImpulse = () => {},
   now = () => performance.now()
 } = {}) {
   let previous;
@@ -74,7 +75,7 @@ export function createShakeDetector(onShake, {
       const gap = time - previousAt;
       previous = acceleration;
       previousAt = time;
-      if (!prior || gap > maxGap || time - lastShake < cooldown) {
+      if (!prior || gap > maxGap) {
         anchor = acceleration;
         return;
       }
@@ -85,13 +86,14 @@ export function createShakeDetector(onShake, {
       );
       if (delta < threshold || time - lastImpulse < minGap) return;
       anchor = acceleration;
+      onImpulse(delta);
+      if (time - lastShake < cooldown) return;
       impulses = time - lastImpulse <= windowMs ? impulses + 1 : 1;
       lastImpulse = time;
-      anchor = acceleration;
       if (impulses >= 2) {
         impulses = 0;
         lastShake = time;
-        onShake();
+        onShake(delta);
       }
     }
   };

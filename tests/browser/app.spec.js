@@ -223,8 +223,8 @@ test("varies rotation and entrance/exit, renders bubbles, and refreshes on touch
   await expect(page.locator(".bubble")).toHaveCount(12);
   await page.clock.runFor(700);
   const secondAngle = await page.locator("#fortune-stage").evaluate((el) => el.style.getPropertyValue("--angle"));
-  expect(parseFloat(firstAngle)).toBeGreaterThanOrEqual(0);
-  expect(parseFloat(secondAngle)).toBeLessThan(360);
+  expect(Math.abs(parseFloat(firstAngle))).toBeLessThanOrEqual(30);
+  expect(Math.abs(parseFloat(secondAngle))).toBeLessThanOrEqual(30);
   expect(secondAngle).not.toBe(firstAngle);
   await expect(page.locator("#fortune")).not.toHaveAttribute("aria-label", first);
   await expect(page.locator("#fortune-stage")).toHaveClass("arriving");
@@ -245,6 +245,8 @@ test("shake is active before the first fortune without a tap", async ({ page }) 
     }, x);
     await page.clock.runFor(120);
   }
+  await expect(page.locator("#fortune")).toBeEmpty();
+  await page.clock.runFor(700);
   await expect(page.locator("#fortune")).not.toBeEmpty();
 });
 
@@ -314,5 +316,98 @@ test("a gentle shake dismisses the introductory overlay", async ({ page }) => {
     await page.clock.runFor(25);
   }
   await expect(page.locator("#intro")).toBeHidden();
+  await page.clock.runFor(700);
   await expect(page.locator("#fortune")).not.toBeEmpty();
+});
+
+test("continued shaking holds the triangle back, scales bubbles, and renews screen wake lock", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.DeviceMotionEvent = class extends Event {};
+    window.wakeRequests = 0;
+    window.wakeReleases = 0;
+    Object.defineProperty(navigator, "wakeLock", { value: {
+      async request() {
+        window.wakeRequests++;
+        return { async release() { window.wakeReleases++; } };
+      }
+    } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  async function motion(x) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(120);
+  }
+  await motion(0);
+  await motion(6);
+  await motion(-6);
+  const gentleCount = await page.locator(".bubble").count();
+  await expect(page.locator("#fortune-stage")).toHaveCSS("visibility", "hidden");
+  await motion(30);
+  expect(await page.locator(".bubble").count()).toBeGreaterThan(gentleCount);
+  for (let i = 0; i < 20; i++) await motion(i % 2 ? 30 : -30);
+  await expect(page.locator("#fortune")).toBeEmpty();
+  await expect(page.locator("#fortune-stage")).toHaveCSS("visibility", "hidden");
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune")).not.toBeEmpty();
+  await page.clock.runFor(26000);
+  await motion(0);
+  await motion(6);
+  await motion(-6);
+  await page.clock.runFor(700);
+  await page.clock.runFor(5000);
+  expect(await page.evaluate(() => window.wakeReleases)).toBe(0);
+  await page.clock.runFor(26000);
+  expect(await page.evaluate(() => window.wakeReleases)).toBe(1);
+});
+
+for (const mode of ["unsupported", "denied"]) {
+  test(`screen wake ${mode} reports the limitation without breaking fortunes`, async ({ page }) => {
+    await page.addInitScript((mode) => {
+      Object.defineProperty(navigator, "wakeLock", { value: mode === "unsupported" ? undefined : {
+        async request() { throw new DOMException("Denied", "NotAllowedError"); }
+      } });
+    }, mode);
+    await awaken(page);
+    await tap(page);
+    await expect(page.locator("#status")).toContainText("normal screen timeout still applies");
+    await expect(page.locator("#fortune")).not.toBeEmpty();
+  });
+}
+
+test("a second shake during the old cooldown interrupts surfacing and renews the wake window", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.DeviceMotionEvent = class extends Event {};
+    window.wakeReleases = 0;
+    Object.defineProperty(navigator, "wakeLock", { value: {
+      async request() { return { async release() { window.wakeReleases++; } }; }
+    } });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  async function shake() {
+    for (const x of [0, 7, -7]) {
+      await page.evaluate((x) => {
+        const event = new Event("devicemotion");
+        event.acceleration = { x, y: 0, z: 0 };
+        window.dispatchEvent(event);
+      }, x);
+      await page.clock.runFor(120);
+    }
+  }
+  await shake();
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune-stage")).toHaveClass("arriving");
+  await shake();
+  await expect(page.locator("#fortune-stage")).toHaveCSS("visibility", "hidden");
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune-stage")).toHaveClass("arriving");
+  await page.clock.runFor(29000);
+  expect(await page.evaluate(() => window.wakeReleases)).toBe(0);
+  await page.clock.runFor(1500);
+  expect(await page.evaluate(() => window.wakeReleases)).toBe(1);
 });
