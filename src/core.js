@@ -5,6 +5,7 @@ export function createOracle(random = Math.random) {
   let lastText;
   let lastWasProfessional = false;
   let lastProfession = "";
+  let professionCursor = 0;
 
   function take(key, entries) {
     let bag = bags.get(key);
@@ -23,23 +24,28 @@ export function createOracle(random = Math.random) {
   }
 
   return {
-    draw(professionId = "") {
-      const profession = professions.find(({ id }) => id === professionId);
-      const changed = professionId !== lastProfession;
+    draw(professionIds = []) {
+      const ids = typeof professionIds === "string" ? [professionIds] : professionIds;
+      const selected = professions.filter(({ id }) => ids.includes(id));
+      const key = selected.map(({ id }) => id).join(",");
+      const changed = key !== lastProfession;
+      if (changed) professionCursor = 0;
+      const profession = selected[professionCursor % selected.length];
       const professional = Boolean(profession) &&
         (changed || !lastWasProfessional || random() < 0.55);
       lastText = professional
         ? take(profession.id, profession.fortunes)
         : take("general", general);
       lastWasProfessional = professional;
-      lastProfession = professionId;
+      lastProfession = key;
+      if (professional) professionCursor++;
       return { text: lastText, profession: professional ? profession : null };
     }
   };
 }
 
 export function createShakeDetector(onShake, {
-  threshold = 13,
+  threshold = 5,
   cooldown = 2000,
   windowMs = 850,
   minGap = 90,
@@ -51,6 +57,7 @@ export function createShakeDetector(onShake, {
   let lastImpulse = -Infinity;
   let lastShake = -Infinity;
   let impulses = 0;
+  let anchor;
 
   return {
     reset() {
@@ -58,6 +65,7 @@ export function createShakeDetector(onShake, {
       previousAt = undefined;
       lastImpulse = -Infinity;
       impulses = 0;
+      anchor = undefined;
     },
     sample(acceleration) {
       if (!acceleration || !["x", "y", "z"].every((axis) => Number.isFinite(acceleration[axis]))) return;
@@ -66,16 +74,21 @@ export function createShakeDetector(onShake, {
       const gap = time - previousAt;
       previous = acceleration;
       previousAt = time;
-      if (!prior || gap > maxGap || time - lastShake < cooldown) return;
+      if (!prior || gap > maxGap || time - lastShake < cooldown) {
+        anchor = acceleration;
+        return;
+      }
       const delta = Math.hypot(
-        acceleration.x - prior.x,
-        acceleration.y - prior.y,
-        acceleration.z - prior.z
+        acceleration.x - anchor.x,
+        acceleration.y - anchor.y,
+        acceleration.z - anchor.z
       );
       if (delta < threshold || time - lastImpulse < minGap) return;
+      anchor = acceleration;
       impulses = time - lastImpulse <= windowMs ? impulses + 1 : 1;
       lastImpulse = time;
-      if (impulses >= 3) {
+      anchor = acceleration;
+      if (impulses >= 2) {
         impulses = 0;
         lastShake = time;
         onShake();
@@ -86,12 +99,13 @@ export function createShakeDetector(onShake, {
 
 export function readPreferences(storage) {
   const raw = storage.getItem("pessimistic-prism");
-  if (!raw) return { profession: "", asked: false };
+  if (!raw) return { professions: [], asked: false };
   const value = JSON.parse(raw);
+  const ids = value?.professions ?? (typeof value?.profession === "string"
+    ? (value.profession ? [value.profession] : []) : null);
   if (!value || typeof value !== "object" || typeof value.asked !== "boolean" ||
-      typeof value.profession !== "string" ||
-      (value.profession !== "" && !professions.some(({ id }) => id === value.profession))) {
+      !Array.isArray(ids) || !ids.every((id) => professions.some((p) => p.id === id))) {
     throw new Error("Invalid saved preferences");
   }
-  return { profession: value.profession, asked: value.asked };
+  return { professions: [...new Set(ids)], asked: value.asked };
 }

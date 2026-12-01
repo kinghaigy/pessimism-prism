@@ -12,6 +12,7 @@
   </head>
   <body>
     <main id="void" aria-label="Pessimism Prism. Shake or tap for a prediction. Press P or long-press for professions." aria-keyshortcuts="P" tabindex="0">
+      <div id="bubbles" aria-hidden="true"></div>
       <div id="fortune-stage">
         <svg id="triangle" viewBox="0 0 1000 900" role="img" aria-labelledby="fortune">
           <polygon points="80,80 920,80 500,808" fill="#fff"/>
@@ -19,7 +20,9 @@
         </svg>
       </div>
       <p id="announcement" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+      <p id="intro">Tap or shake</p>
     </main>
+    <button id="profession-button" type="button">Professions</button>
     <p id="status" class="sr-only" role="status"></p>
 
     <dialog id="profession-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
@@ -27,10 +30,11 @@
         <p class="eyebrow">LET'S MAKE THIS PERSONAL</p>
         <h1 id="dialog-title">Misery loves specifics.</h1>
         <p id="dialog-description">What do you do for a living?<br>The void would like to weaponise it.</p>
-        <label for="profession">Your daily burden</label>
-        <select id="profession" name="profession">
-          <option value="">Just existing / keep it general</option>
-        </select>
+        <fieldset id="profession">
+          <legend>Your daily burdens — choose any</legend>
+          <div id="profession-options"></div>
+        </fieldset>
+        <button id="clear-professions" class="skip" type="button">Clear all / general misery only</button>
         <button class="submit" type="submit">That's me. Make it worse.</button>
         <button id="skip" class="skip" type="button">My life is already specific enough</button>
         <p class="fine-print">A joke, not a prophecy. Rude language included.<br>Your choice stays on this device.</p>

@@ -11,7 +11,7 @@ async function tap(page) {
   await page.clock.runFor(2500);
 }
 
-test("begins completely black, reveals a fortune, accepts tap and keyboard without flooding", async ({ page }) => {
+test("begins completely black and accepts rapid clicks and keyboard requests", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.install();
@@ -27,12 +27,13 @@ test("begins completely black, reveals a fortune, accepts tap and keyboard witho
   const first = await page.locator("#fortune").textContent();
   expect(first.length).toBeGreaterThan(10);
   await page.locator("#void").click();
+  await expect(page.locator("#fortune-stage")).toHaveClass("leaving");
+  await page.locator("#void").click();
+  await page.clock.runFor(700);
   const second = await page.locator("#fortune").textContent();
   expect(second).not.toBe(first);
-  await page.locator("#void").click();
-  await expect(page.locator("#fortune")).toHaveText(second);
-  await page.clock.runFor(2500);
   await page.locator("#void").press("Space");
+  await page.clock.runFor(700);
   await expect(page.locator("#fortune")).not.toHaveText(second);
   expect(errors).toEqual([]);
 });
@@ -44,8 +45,9 @@ test("prompts after three requests, targets the profession, persists it and can 
   await tap(page);
   await page.clock.fastForward(600);
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Your daily burden").selectOption("electrician");
+  await page.getByRole("checkbox", { name: "Electrician", exact: true }).check();
   await page.getByRole("button", { name: "That's me. Make it worse." }).click();
+  await page.clock.runFor(700);
   await expect(page.getByRole("dialog")).not.toBeVisible();
   const { professions } = await import("../../src/fortunes.js");
   expect(professions.find((p) => p.id === "electrician").fortunes).toContain(
@@ -57,8 +59,9 @@ test("prompts after three requests, targets the profession, persists it and can 
     await page.locator("#fortune").getAttribute("aria-label")
   );
   await page.locator("#void").press("p");
-  await page.getByLabel("Your daily burden").selectOption("");
+  await page.getByRole("button", { name: "Clear all / general misery only" }).click();
   await page.getByRole("button", { name: "That's me. Make it worse." }).click();
+  await page.clock.runFor(700);
   const { general } = await import("../../src/fortunes.js");
   expect(general).toContain(await page.locator("#fortune").getAttribute("aria-label"));
 });
@@ -107,6 +110,7 @@ test("iOS-style permission requests happen on a gesture; granted motion draws a 
     }, x);
     await page.clock.fastForward(120);
   }
+  await page.clock.runFor(700);
   await expect(page.locator("#fortune")).not.toHaveText(before);
 });
 
@@ -147,8 +151,9 @@ test("blocked storage is disclosed without preventing personalisation", async ({
   await awaken(page);
   await expect(page.locator("#status")).toContainText("Saved preferences are unavailable");
   await page.locator("#void").press("p");
-  await page.getByLabel("Your daily burden").selectOption("teacher");
+  await page.getByRole("checkbox", { name: "Teacher / educator", exact: true }).check();
   await page.getByRole("button", { name: "That's me. Make it worse." }).click();
+  await page.clock.runFor(700);
   const { professions } = await import("../../src/fortunes.js");
   expect(professions.find((p) => p.id === "teacher").fortunes).toContain(
     await page.locator("#fortune").getAttribute("aria-label")
@@ -194,7 +199,37 @@ test("automatic motion works without a permission API and ignores null sensor va
     }, x);
     await page.clock.fastForward(120);
   }
+  await page.clock.runFor(700);
   await expect(page.locator("#fortune")).not.toHaveText(before);
+});
+
+test("varies rotation and entrance/exit, renders bubbles, and refreshes on touch or click", async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    let value = 0;
+    Math.random = () => {
+      value = (value + 0.137) % 1;
+      return value;
+    };
+  });
+  await awaken(page);
+  const firstAngle = await page.locator("#fortune-stage").evaluate((el) => el.style.getPropertyValue("--angle"));
+  const first = await page.locator("#fortune").getAttribute("aria-label");
+  if (testInfo.project.name === "phone") {
+    await page.touchscreen.tap(20, 20);
+  } else {
+    await page.locator("#void").click();
+  }
+  await expect(page.locator("#fortune-stage")).toHaveClass("leaving");
+  await expect(page.locator(".bubble")).toHaveCount(12);
+  await page.clock.runFor(700);
+  const secondAngle = await page.locator("#fortune-stage").evaluate((el) => el.style.getPropertyValue("--angle"));
+  expect(parseFloat(firstAngle)).toBeGreaterThanOrEqual(0);
+  expect(parseFloat(secondAngle)).toBeLessThan(360);
+  expect(secondAngle).not.toBe(firstAngle);
+  await expect(page.locator("#fortune")).not.toHaveAttribute("aria-label", first);
+  await expect(page.locator("#fortune-stage")).toHaveClass("arriving");
+  await page.clock.runFor(4000);
+  await expect(page.locator(".bubble")).toHaveCount(0);
 });
 
 test("shake is active before the first fortune without a tap", async ({ page }) => {
@@ -235,4 +270,49 @@ test("every prediction fits inside the triangle", async ({ page }) => {
     return failures;
   });
   expect(failures).toEqual([]);
+});
+
+test("intro dismisses on tap and multiple professions persist through visible controls", async ({ page }) => {
+  await awaken(page);
+  await expect(page.locator("#intro")).toBeVisible();
+  await tap(page);
+  await expect(page.locator("#intro")).toBeHidden();
+  await page.getByRole("button", { name: "Professions", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Teacher / educator", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Electrician", exact: true }).check();
+  await page.locator(".submit").click();
+  await page.reload();
+  await page.clock.runFor(5000);
+  await page.getByRole("button", { name: "Professions", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Teacher / educator", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Electrician", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox")).toHaveCount(24);
+});
+
+test("clear triangle retains its rotated and tilted transform after animation completes", async ({ page }) => {
+  await awaken(page);
+  const stage = page.locator("#fortune-stage");
+  await stage.evaluate((el) => el.getAnimations().forEach((animation) => animation.finish()));
+  const transform = await stage.evaluate((el) => getComputedStyle(el).transform);
+  expect(transform).not.toBe("none");
+  expect(transform).not.toBe("matrix(1, 0, 0, 1, 0, 0)");
+  await stage.evaluate((el) => el.getAnimations().forEach((animation) => animation.cancel()));
+  await expect(stage).toHaveCSS("transform", transform);
+});
+
+test("a gentle shake dismisses the introductory overlay", async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator("#intro")).toBeVisible();
+  for (const x of [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0]) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(25);
+  }
+  await expect(page.locator("#intro")).toBeHidden();
+  await expect(page.locator("#fortune")).not.toBeEmpty();
 });

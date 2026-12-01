@@ -8,12 +8,13 @@ const stage = $("fortune-stage");
 const dialog = $("profession-dialog");
 const select = $("profession");
 const oracle = createOracle();
-let preferences = { profession: "", asked: false };
+let preferences = { professions: [], asked: false };
 let storageNotice = "";
 let userDraws = 0;
-let lastDraw = -Infinity;
 let initialTimer;
 let promptTimer;
+let transitionTimer;
+let hasFortune = false;
 let motionEnabled = false;
 let permissionPending = false;
 let permissionAttempted = false;
@@ -40,28 +41,98 @@ function savePreferences() {
 }
 
 for (const { id, label } of professions) {
-  select.add(new Option(label, id));
+  const option = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.name = "professions";
+  input.value = id;
+  option.append(input, document.createTextNode(label));
+  $("profession-options").append(option);
 }
-select.value = preferences.profession;
+
+function syncProfessions() {
+  for (const input of select.querySelectorAll("input")) {
+    input.checked = preferences.professions.includes(input.value);
+  }
+}
+syncProfessions();
 
 function openProfessions() {
   clearTimeout(promptTimer);
   if (dialog.open) return;
-  select.value = preferences.profession;
+  syncProfessions();
   dialog.showModal();
+}
+$("profession-button").addEventListener("click", openProfessions);
+$("clear-professions").addEventListener("click", () => {
+  for (const input of select.querySelectorAll("input")) input.checked = false;
+});
+
+function between(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function makeBubbles() {
+  const bubbles = $("bubbles");
+  bubbles.replaceChildren();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (let i = 0; i < 12; i++) {
+    const bubble = document.createElement("span");
+    bubble.className = "bubble";
+    bubble.style.setProperty("--x", `${between(8, 92)}%`);
+    bubble.style.setProperty("--y", `${between(35, 95)}%`);
+    bubble.style.setProperty("--size", `${between(5, 23)}px`);
+    bubble.style.setProperty("--duration", `${between(1.5, 3)}s`);
+    bubble.style.setProperty("--delay", `${between(0, 0.7)}s`);
+    bubble.style.setProperty("--drift", `${between(-50, 50)}px`);
+    bubble.addEventListener("animationend", () => bubble.remove(), { once: true });
+    bubbles.append(bubble);
+  }
 }
 
 function draw(userInitiated = true) {
-  const time = performance.now();
-  if (dialog.open || document.hidden || time - lastDraw < 2300) return;
-  lastDraw = time;
+  if (dialog.open || document.hidden) return;
   clearTimeout(initialTimer);
-  const result = oracle.draw(preferences.profession);
-  renderFortune($("fortune"), result.text);
-  $("announcement").textContent = result.text;
-  stage.classList.remove("arriving");
-  void stage.offsetWidth;
-  stage.classList.add("arriving");
+  clearTimeout(transitionTimer);
+  if (userInitiated) $("intro").hidden = true;
+  const result = oracle.draw(preferences.professions);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const exitDuration = reduced || !hasFortune ? 0 : between(300, 650);
+  const oldAngle = parseFloat(stage.style.getPropertyValue("--angle")) || 0;
+  stage.style.setProperty("--exit-from", getComputedStyle(stage).transform);
+  stage.style.setProperty("--exit-duration", `${exitDuration}ms`);
+  stage.style.setProperty("--exit-x", `${between(-70, 70)}px`);
+  stage.style.setProperty("--exit-y", `${between(-50, 90)}px`);
+  stage.style.setProperty("--exit-tilt", `${between(-35, 35)}deg`);
+  stage.style.setProperty("--exit-angle", `${oldAngle + between(-100, 100)}deg`);
+  stage.style.setProperty("--exit-blur", `${between(10, 28)}px`);
+  if (exitDuration) {
+    stage.classList.remove("arriving", "leaving");
+    void stage.offsetWidth;
+    stage.classList.add("leaving");
+  }
+  makeBubbles();
+  const arrive = () => {
+    const angle = between(0, 360);
+    stage.style.setProperty("--angle", `${angle}deg`);
+    stage.style.setProperty("--rest-tilt-x", `${between(-9, 9)}deg`);
+    stage.style.setProperty("--rest-tilt-y", `${between(-9, 9)}deg`);
+    stage.style.setProperty("--start-angle", `${angle + between(-140, 140)}deg`);
+    stage.style.setProperty("--start-x", `${between(-80, 80)}px`);
+    stage.style.setProperty("--start-y", `${between(35, 110)}px`);
+    stage.style.setProperty("--start-tilt-x", `${between(-40, 40)}deg`);
+    stage.style.setProperty("--start-tilt-y", `${between(-40, 40)}deg`);
+    stage.style.setProperty("--start-blur", `${between(16, 30)}px`);
+    stage.style.setProperty("--arrival-duration", `${between(1.5, 2.4)}s`);
+    renderFortune($("fortune"), result.text);
+    $("announcement").textContent = result.text;
+    stage.classList.remove("arriving", "leaving");
+    void stage.offsetWidth;
+    stage.classList.add("arriving");
+    hasFortune = true;
+  };
+  if (exitDuration) transitionTimer = setTimeout(arrive, exitDuration);
+  else arrive();
   if (userInitiated) {
     userDraws++;
     if (userDraws >= 3 && !preferences.asked) {
@@ -131,10 +202,12 @@ async function enableMotion() {
 
 $("profession-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  preferences = { profession: select.value, asked: true };
+  preferences = {
+    professions: [...select.querySelectorAll("input:checked")].map((input) => input.value),
+    asked: true
+  };
   savePreferences();
   dialog.close();
-  lastDraw = -Infinity;
   draw(false);
   voidElement.focus({ preventScroll: true });
 });

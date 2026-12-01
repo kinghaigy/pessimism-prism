@@ -76,7 +76,7 @@ test("reset discards partial movement when returning from a background tab or di
   let time = 0;
   let shakes = 0;
   const detector = createShakeDetector(() => shakes++, { now: () => time });
-  for (const x of [0, 20, -20]) {
+  for (const x of [0, 20]) {
     time += 100;
     detector.sample({ x, y: 0, z: 0 });
   }
@@ -88,10 +88,33 @@ test("reset discards partial movement when returning from a background tab or di
 
 test("preferences accept valid choices and expose corrupt, obsolete or blocked storage to the UI", () => {
   const storage = (value) => ({ getItem: () => value });
-  assert.deepEqual(readPreferences(storage(null)), { profession: "", asked: false });
-  assert.deepEqual(readPreferences(storage('{"profession":"teacher","asked":true}')), { profession: "teacher", asked: true });
+  assert.deepEqual(readPreferences(storage(null)), { professions: [], asked: false });
+  assert.deepEqual(readPreferences(storage('{"profession":"teacher","asked":true}')), { professions: ["teacher"], asked: true });
+  assert.deepEqual(readPreferences(storage('{"professions":["teacher","electrician","teacher"],"asked":true}')),
+    { professions: ["teacher", "electrician"], asked: true });
   for (const value of ["null", "{broken", "[]", '{"profession":"ghost","asked":true}', '{"profession":"teacher","asked":"yes"}']) {
     assert.throws(() => readPreferences(storage(value)));
   }
   assert.throws(() => readPreferences({ getItem() { throw new Error("blocked"); } }), /blocked/);
+});
+
+test("multiple professions rotate through selected jobs and still include general predictions", () => {
+  const oracle = createOracle(() => 0.99);
+  const ids = ["teacher", "electrician"];
+  assert.equal(oracle.draw(ids).profession.id, "teacher");
+  assert.equal(oracle.draw(ids).profession, null);
+  assert.equal(oracle.draw(ids).profession.id, "electrician");
+  assert.equal(oracle.draw(ids).profession, null);
+  assert.equal(oracle.draw(ids).profession.id, "teacher");
+});
+
+test("gentle movement accumulates across high-frequency samples", () => {
+  let time = 0;
+  let shakes = 0;
+  const detector = createShakeDetector(() => shakes++, { now: () => time });
+  for (const x of [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6]) {
+    time += 25;
+    detector.sample({ x, y: 0, z: 0 });
+  }
+  assert.equal(shakes, 1);
 });

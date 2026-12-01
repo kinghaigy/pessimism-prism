@@ -17,6 +17,7 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   min-height: 100svh;
   display: grid;
   place-items: center;
+  position: relative;
   overflow: hidden;
   perspective: 900px;
   touch-action: manipulation;
@@ -26,17 +27,19 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
 }
 
 #fortune-stage {
-  width: min(96vw, 85svh, 620px);
+  width: min(84vw, 84svh, 570px);
   aspect-ratio: 10 / 9;
   position: relative;
   visibility: hidden;
   transform-style: preserve-3d;
   pointer-events: none;
+  transform: rotateX(var(--rest-tilt-x, 0deg)) rotateY(var(--rest-tilt-y, 0deg)) rotateZ(var(--angle, 0deg));
 }
 
 #triangle { display: block; width: 100%; height: 100%; overflow: visible; }
 #fortune { font-family: Arial, Helvetica, sans-serif; font-weight: 700; }
-#fortune-stage.arriving { visibility: visible; animation: surface 2.2s cubic-bezier(0.16, 0.8, 0.25, 1) both; }
+#fortune-stage.arriving { visibility: visible; animation: surface var(--arrival-duration, 2s) cubic-bezier(0.16, 0.8, 0.25, 1) both; }
+#fortune-stage.leaving { visibility: visible; animation: submerge var(--exit-duration, 0.5s) ease-in both; }
 
 #fortune-stage::after {
   content: "";
@@ -47,19 +50,43 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   opacity: 0;
 }
 
-#fortune-stage.arriving::after { animation: glass 2.2s ease-out both; }
+#fortune-stage.arriving::after { animation: glass var(--arrival-duration, 2s) ease-out both; }
 
 @keyframes surface {
-  0% { opacity: 0; filter: blur(24px) brightness(0.15); transform: translate3d(-12px, 70px, -360px) rotateX(38deg) rotateY(-22deg) rotateZ(-19deg); }
+  0% { opacity: 0; filter: blur(var(--start-blur, 24px)) brightness(0.15); transform: translate3d(var(--start-x, -12px), var(--start-y, 70px), -360px) rotateX(var(--start-tilt-x, 38deg)) rotateY(var(--start-tilt-y, -22deg)) rotateZ(var(--start-angle, -19deg)); }
   45% { opacity: 0.65; filter: blur(9px) brightness(0.65); }
-  78% { opacity: 1; filter: blur(1px) brightness(0.95); transform: translate3d(0, -3px, 12px) rotateX(-2deg) rotateY(3deg) rotateZ(2deg); }
-  100% { opacity: 1; filter: blur(0) brightness(1); transform: translate3d(0, 0, 0) rotateX(0) rotateY(0) rotateZ(0); }
+  100% { opacity: 1; filter: blur(0) brightness(1); transform: rotateX(var(--rest-tilt-x, 0deg)) rotateY(var(--rest-tilt-y, 0deg)) rotateZ(var(--angle, 0deg)); }
+}
+
+@keyframes submerge {
+  from { opacity: 1; filter: blur(0) brightness(1); transform: var(--exit-from); }
+  to { opacity: 0; filter: blur(var(--exit-blur, 16px)) brightness(0.2); transform: translate3d(var(--exit-x, 0px), var(--exit-y, 40px), -220px) rotateX(var(--exit-tilt, 25deg)) rotateZ(var(--exit-angle, 30deg)); }
 }
 
 @keyframes glass {
   0%, 35% { opacity: 0; transform: translateX(-8%); }
   65% { opacity: 0.55; }
   100% { opacity: 0; transform: translateX(8%); }
+}
+
+#bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bubble {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  aspect-ratio: 1;
+  border: 1px solid rgb(226 237 255 / 55%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / 35%), transparent 28%, rgb(132 150 178 / 8%) 65%, rgb(217 230 255 / 20%) 100%);
+  opacity: 0;
+  animation: rise var(--duration) var(--delay) ease-out both;
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translate(0, 20px) scale(0.5); }
+  20% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(var(--drift), -180px) scale(1.15); }
 }
 
 .sr-only {
@@ -74,6 +101,13 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   border: 0;
 }
 
+#intro { position: absolute; bottom: 20%; left: 0; width: 100%; margin: 0; text-align: center; color: #c1b9cc; font-size: 13px; letter-spacing: 0.1em; pointer-events: none; }
+#profession-button { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 10px 18px; border: 1px solid #49414f; border-radius: 24px; background: #0b090d; color: #c1b9cc; font-size: 12px; }
+#profession { margin: 0; padding: 12px; border: 1px solid #49414f; text-align: left; }
+#profession legend { color: #b8afc2; font-size: 12px; }
+#profession-options { max-height: 30svh; overflow-y: auto; }
+#profession-options label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; color: #eee9f2; font-size: 14px; cursor: pointer; }
+#profession-options input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #b5a2cf; }
 dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 40px); padding: 34px 28px 25px; border: 1px solid #39333f; border-radius: 12px; background: #0b090d; color: #eee9f2; text-align: center; }
 dialog::backdrop { background: rgb(0 0 0 / 88%); backdrop-filter: blur(9px); }
 .eyebrow { color: #b5a2cf; font-size: 9px; letter-spacing: 0.2em; }
@@ -88,5 +122,7 @@ noscript { position: fixed; inset: 30% 20px auto; text-align: center; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-  #fortune-stage.arriving, #fortune-stage.arriving::after { animation: none; }
+  #fortune-stage.arriving, #fortune-stage.leaving, #fortune-stage.arriving::after { animation: none; }
+  #fortune-stage.arriving { transform: rotateZ(var(--angle, 0deg)); }
+  #bubbles { display: none; }
 }
