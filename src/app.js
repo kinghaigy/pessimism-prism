@@ -27,6 +27,7 @@ let wakeUntil = 0;
 let wakeFailed = false;
 let shaking = false;
 let settleTimer;
+let foamTimer;
 
 function notify(message) {
   if (message !== undefined) statusMessage = message;
@@ -127,9 +128,8 @@ function between(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function makeBubbles(count = 12, append = false) {
+function makeBubbles(count = 12, foaming = false) {
   const bubbles = $("bubbles");
-  if (!append) bubbles.replaceChildren();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const limit = 240;
   while (bubbles.childElementCount + count > limit && bubbles.firstElementChild) {
@@ -139,17 +139,25 @@ function makeBubbles(count = 12, append = false) {
   const batch = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const bubble = document.createElement("span");
-    bubble.className = "bubble";
+    bubble.className = foaming ? "bubble foaming" : "bubble";
     bubble.style.setProperty("--x", `${between(8, 92)}%`);
     bubble.style.setProperty("--y", `${between(20, 105)}%`);
     bubble.style.setProperty("--size", `${between(5, 32)}px`);
     bubble.style.setProperty("--duration", `${between(2, 4)}s`);
     bubble.style.setProperty("--delay", `${between(0, 0.15)}s`);
     bubble.style.setProperty("--drift", `${between(-50, 50)}px`);
-    bubble.addEventListener("animationend", () => bubble.remove(), { once: true });
+    bubble.addEventListener("animationend", (event) => {
+      if (event.animationName === "rise") bubble.remove();
+    });
     batch.append(bubble);
   }
   bubbles.append(batch);
+}
+
+function floatFoam() {
+  for (const bubble of $("bubbles").querySelectorAll(".foaming")) {
+    bubble.classList.remove("foaming");
+  }
 }
 
 function draw(userInitiated = true, preserveBubbles = false) {
@@ -251,6 +259,8 @@ const shake = createShakeDetector((intensity) => stir(intensity), {
   cooldown: 0,
   onImpulse: (intensity) => {
     makeBubbles(Math.min(70, Math.round(14 + intensity * 1.5)), true);
+    clearTimeout(foamTimer);
+    foamTimer = setTimeout(floatFoam, 650);
     if (shaking) stir(intensity);
   }
 });
@@ -321,6 +331,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearTimeout(promptTimer);
     clearTimeout(settleTimer);
+    clearTimeout(foamTimer);
+    floatFoam();
     clearTimeout(transitionTimer);
     shaking = false;
     clearTimeout(wakeTimer);

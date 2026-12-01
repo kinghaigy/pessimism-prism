@@ -220,7 +220,7 @@ test("varies rotation and entrance/exit, renders bubbles, and refreshes on touch
     await page.locator("#void").click();
   }
   await expect(page.locator("#fortune-stage")).toHaveClass("leaving");
-  await expect(page.locator(".bubble")).toHaveCount(12);
+  expect(await page.locator(".bubble").count()).toBeGreaterThanOrEqual(12);
   await page.clock.runFor(700);
   const secondAngle = await page.locator("#fortune-stage").evaluate((el) => el.style.getPropertyValue("--angle"));
   expect(Math.abs(parseFloat(firstAngle))).toBeLessThanOrEqual(30);
@@ -403,6 +403,47 @@ test("first motion makes bubbles and continued shaking builds bounded foam that 
   expect(await page.locator(".bubble").count()).toBeGreaterThan(0);
   await page.clock.runFor(4500);
   await expect(page.locator(".bubble")).toHaveCount(0);
+});
+
+test("shake foam stays put until motion stops and survives the triangle reveal", async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  for (const x of [0, 6, -6]) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(120);
+  }
+  const duringShake = await page.evaluate(() => {
+    const bubble = document.querySelector(".bubble.foaming");
+    bubble.dataset.preserved = "true";
+    return {
+      animation: getComputedStyle(bubble).animationName,
+      stageVisibility: getComputedStyle(document.getElementById("fortune-stage")).visibility
+    };
+  });
+  expect(duringShake.animation).toBe("foam-in");
+  expect(duringShake.stageVisibility).toBe("hidden");
+  const bubble = page.locator('[data-preserved="true"]');
+  await page.clock.runFor(700);
+  await expect(page.locator("#fortune")).not.toBeEmpty();
+  await expect(bubble).toHaveCount(1);
+  await expect(bubble).toHaveClass("bubble");
+  await expect(bubble).toHaveCSS("animation-name", "rise");
+  await page.clock.runFor(4500);
+  await expect(bubble).toHaveCount(0);
+});
+
+test("tapping adds bubbles without removing existing floating bubbles", async ({ page }) => {
+  await awaken(page);
+  await page.locator("#void").click();
+  await page.locator(".bubble").first().evaluate((bubble) => { bubble.dataset.preserved = "true"; });
+  await page.locator("#void").click();
+  await expect(page.locator('[data-preserved="true"]')).toHaveCount(1);
+  expect(await page.locator(".bubble").count()).toBeGreaterThanOrEqual(24);
 });
 
 test("reduced motion suppresses foam on the first impulse", async ({ page }) => {

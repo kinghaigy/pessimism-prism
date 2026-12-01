@@ -79,13 +79,19 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
   border: 1px solid rgb(226 237 255 / 55%);
   border-radius: 50%;
   background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / 35%), transparent 28%, rgb(132 150 178 / 8%) 65%, rgb(217 230 255 / 20%) 100%);
-  opacity: 0;
+  opacity: 0.7;
   animation: rise var(--duration) var(--delay) ease-out both;
 }
 
+.bubble.foaming { animation: foam-in 0.2s ease-out both; }
+
+@keyframes foam-in {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 0.7; transform: scale(1); }
+}
+
 @keyframes rise {
-  0% { opacity: 0; transform: translate(0, 20px) scale(0.5); }
-  20% { opacity: 0.7; }
+  0% { opacity: 0.7; transform: translate(0, 0) scale(1); }
   100% { opacity: 0; transform: translate(var(--drift), -180px) scale(1.15); }
 }
 
