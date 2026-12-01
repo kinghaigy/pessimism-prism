@@ -18,6 +18,8 @@ The app respects reduced-motion preferences and uses native controls, a keyboard
 
 ## Run and maintain
 
+At the 240-bubble limit, new births wait for older bubbles to float away rather than replacing them mid-animation. Motion offsets apply immediately, without easing that can cancel out rapid alternating shakes.
+
 Serve this directory over HTTP (ES modules don't work by opening `index.html` directly):
 
 ```sh

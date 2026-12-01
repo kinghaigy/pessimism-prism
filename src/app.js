@@ -134,10 +134,7 @@ function makeBubbles(count = 12) {
   const bubbles = $("bubbles");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const limit = 240;
-  while (bubbles.childElementCount + count > limit && bubbles.firstElementChild) {
-    bubbles.firstElementChild.remove();
-  }
-  count = Math.min(count, limit);
+  count = Math.min(count, limit - bubbles.childElementCount);
   const batch = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const bubble = document.createElement("span");

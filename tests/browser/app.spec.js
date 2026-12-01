@@ -496,6 +496,48 @@ test("bubbles drift toward the top while they form", async ({ page }) => {
   expect(positions.end).toBeLessThan(positions.start - 20);
 });
 
+test("existing bubbles keep rising and responding during sustained shaking at the foam limit", async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  await page.evaluate(() => {
+    for (const x of [0, 6]) {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }
+    const bubble = document.querySelector(".bubble");
+    bubble.dataset.tracked = "true";
+    window.trackedBubble = bubble;
+    window.trackedAnimation = bubble.getAnimations()[0];
+    window.startY = new DOMMatrix(getComputedStyle(bubble).transform).m42;
+  });
+  for (let i = 0; i < 12; i++) {
+    await page.clock.runFor(100);
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, i % 2 ? 30 : -30);
+  }
+  const movement = await page.evaluate(() => {
+    const bubble = window.trackedBubble;
+    const layer = document.getElementById("bubbles");
+    return {
+      connected: bubble.isConnected,
+      sameAnimation: bubble.getAnimations()[0] === window.trackedAnimation,
+      upward: new DOMMatrix(getComputedStyle(bubble).transform).m42 < window.startY - 20,
+      count: layer.childElementCount,
+      layerX: new DOMMatrix(getComputedStyle(layer).transform).m41,
+      triangle: getComputedStyle(document.getElementById("fortune-stage")).visibility
+    };
+  });
+  expect(movement).toEqual({
+    connected: true, sameAnimation: true, upward: true, count: 240,
+    layerX: -35, triangle: "hidden"
+  });
+});
+
 test("tapping adds bubbles without removing existing floating bubbles", async ({ page }) => {
   await awaken(page);
   await page.locator("#void").click();
