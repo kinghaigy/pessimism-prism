@@ -27,7 +27,9 @@ let wakeUntil = 0;
 let wakeFailed = false;
 let shaking = false;
 let settleTimer;
-let foamTimer;
+let motionTimer;
+let gravityBaseline;
+let gravitySampleTime;
 
 function notify(message) {
   if (message !== undefined) statusMessage = message;
@@ -128,7 +130,7 @@ function between(min, max) {
   return min + Math.random() * (max - min);
 }
 
-function makeBubbles(count = 12, foaming = false) {
+function makeBubbles(count = 12) {
   const bubbles = $("bubbles");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const limit = 240;
@@ -139,7 +141,7 @@ function makeBubbles(count = 12, foaming = false) {
   const batch = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const bubble = document.createElement("span");
-    bubble.className = foaming ? "bubble foaming" : "bubble";
+    bubble.className = "bubble";
     bubble.style.setProperty("--x", `${between(8, 92)}%`);
     bubble.style.setProperty("--y", `${between(20, 105)}%`);
     bubble.style.setProperty("--size", `${between(5, 32)}px`);
@@ -152,12 +154,6 @@ function makeBubbles(count = 12, foaming = false) {
     batch.append(bubble);
   }
   bubbles.append(batch);
-}
-
-function floatFoam() {
-  for (const bubble of $("bubbles").querySelectorAll(".foaming")) {
-    bubble.classList.remove("foaming");
-  }
 }
 
 function draw(userInitiated = true, preserveBubbles = false) {
@@ -258,17 +254,47 @@ function stir(intensity = 5) {
 const shake = createShakeDetector((intensity) => stir(intensity), {
   cooldown: 0,
   onImpulse: (intensity) => {
-    makeBubbles(Math.min(70, Math.round(14 + intensity * 1.5)), true);
-    clearTimeout(foamTimer);
-    foamTimer = setTimeout(floatFoam, 650);
+    makeBubbles(Math.min(70, Math.round(14 + intensity * 1.5)));
     if (shaking) stir(intensity);
   }
 });
+
+function moveBubbles(acceleration, includesGravity) {
+  if (!acceleration || !["x", "y", "z"].every((axis) => Number.isFinite(acceleration[axis])) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let { x, y } = acceleration;
+  if (includesGravity) {
+    const now = performance.now();
+    if (!gravityBaseline || now - gravitySampleTime > 500) gravityBaseline = { x, y };
+    gravitySampleTime = now;
+    gravityBaseline.x += (x - gravityBaseline.x) * 0.15;
+    gravityBaseline.y += (y - gravityBaseline.y) * 0.15;
+    x -= gravityBaseline.x;
+    y -= gravityBaseline.y;
+  }
+  const radians = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+  const screenX = x * Math.cos(radians) + y * Math.sin(radians);
+  const screenY = -x * Math.sin(radians) + y * Math.cos(radians);
+  const clamp = (value) => Math.max(-35, Math.min(35, value));
+  const bubbles = $("bubbles");
+  bubbles.style.setProperty("--motion-x", `${clamp(-screenX * 2).toFixed(2)}px`);
+  bubbles.style.setProperty("--motion-y", `${clamp(screenY * 2).toFixed(2)}px`);
+  clearTimeout(motionTimer);
+  motionTimer = setTimeout(resetBubbleMotion, 250);
+}
+
+function resetBubbleMotion() {
+  $("bubbles").style.setProperty("--motion-x", "0px");
+  $("bubbles").style.setProperty("--motion-y", "0px");
+}
+
 function onMotion(event) {
   if (!document.hidden && !dialog.open) {
     const acceleration = event.acceleration;
     const usable = acceleration && ["x", "y", "z"].every((axis) => Number.isFinite(acceleration[axis]));
-    shake.sample(usable ? acceleration : event.accelerationIncludingGravity);
+    const sample = usable ? acceleration : event.accelerationIncludingGravity;
+    moveBubbles(sample, !usable);
+    shake.sample(sample);
   }
 }
 
@@ -331,8 +357,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearTimeout(promptTimer);
     clearTimeout(settleTimer);
-    clearTimeout(foamTimer);
-    floatFoam();
+    clearTimeout(motionTimer);
+    gravityBaseline = undefined;
+    resetBubbleMotion();
     clearTimeout(transitionTimer);
     shaking = false;
     clearTimeout(wakeTimer);

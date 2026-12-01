@@ -279,13 +279,13 @@ test("intro dismisses on tap and multiple professions persist through visible co
   await expect(page.locator("#intro")).toBeVisible();
   await tap(page);
   await expect(page.locator("#intro")).toBeHidden();
-  await page.getByRole("button", { name: "Professions", exact: true }).click();
+  await page.getByRole("button", { name: "Misery customisation", exact: true }).click();
   await page.getByRole("checkbox", { name: "Teacher / educator", exact: true }).check();
   await page.getByRole("checkbox", { name: "Electrician", exact: true }).check();
   await page.locator(".submit").click();
   await page.reload();
   await page.clock.runFor(5000);
-  await page.getByRole("button", { name: "Professions", exact: true }).click();
+  await page.getByRole("button", { name: "Misery customisation", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Teacher / educator", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Electrician", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox")).toHaveCount(24);
@@ -405,7 +405,7 @@ test("first motion makes bubbles and continued shaking builds bounded foam that 
   await expect(page.locator(".bubble")).toHaveCount(0);
 });
 
-test("shake foam stays put until motion stops and survives the triangle reveal", async ({ page }) => {
+test("shake bubbles rise continuously and survive the triangle reveal", async ({ page }) => {
   await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
   await page.clock.install();
   await page.goto("/");
@@ -418,14 +418,15 @@ test("shake foam stays put until motion stops and survives the triangle reveal",
     await page.clock.runFor(120);
   }
   const duringShake = await page.evaluate(() => {
-    const bubble = document.querySelector(".bubble.foaming");
+    const bubble = document.querySelector(".bubble");
     bubble.dataset.preserved = "true";
+    window.preservedAnimation = bubble.getAnimations()[0];
     return {
       animation: getComputedStyle(bubble).animationName,
       stageVisibility: getComputedStyle(document.getElementById("fortune-stage")).visibility
     };
   });
-  expect(duringShake.animation).toBe("foam-in");
+  expect(duringShake.animation).toBe("rise");
   expect(duringShake.stageVisibility).toBe("hidden");
   const bubble = page.locator('[data-preserved="true"]');
   await page.clock.runFor(700);
@@ -433,8 +434,66 @@ test("shake foam stays put until motion stops and survives the triangle reveal",
   await expect(bubble).toHaveCount(1);
   await expect(bubble).toHaveClass("bubble");
   await expect(bubble).toHaveCSS("animation-name", "rise");
+  expect(await bubble.evaluate((element) => element.getAnimations()[0] === window.preservedAnimation)).toBe(true);
   await page.clock.runFor(4500);
   await expect(bubble).toHaveCount(0);
+});
+
+test("bubble layer moves opposite device acceleration, accounts for screen orientation, and settles", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.DeviceMotionEvent = class extends Event {};
+    Object.defineProperty(screen, "orientation", { value: { angle: 0 }, configurable: true });
+  });
+  await page.clock.install();
+  await page.goto("/");
+  async function motion(x, y, withGravity = false) {
+    return page.evaluate(({ x, y, withGravity }) => {
+      const event = new Event("devicemotion");
+      event.acceleration = withGravity ? null : { x, y, z: 0 };
+      event.accelerationIncludingGravity = withGravity ? { x, y, z: 0 } : null;
+      window.dispatchEvent(event);
+      const style = document.getElementById("bubbles").style;
+      return [parseFloat(style.getPropertyValue("--motion-x")), parseFloat(style.getPropertyValue("--motion-y"))];
+    }, { x, y, withGravity });
+  }
+  expect(await motion(6, 4)).toEqual([-12, 8]);
+  expect(await motion(-6, -4)).toEqual([12, -8]);
+  await page.evaluate(() => { screen.orientation.angle = 90; });
+  expect(await motion(2, 3)).toEqual([-6, -4]);
+  await page.evaluate(() => { screen.orientation.angle = 0; });
+  expect(await motion(0, 9.8, true)).toEqual([0, 0]);
+  const [x, y] = await motion(6, 9.8, true);
+  expect(x).toBeLessThan(0);
+  expect(y).toBe(0);
+  await page.clock.runFor(300);
+  const offsets = await page.locator("#bubbles").evaluate((element) => [
+    element.style.getPropertyValue("--motion-x"), element.style.getPropertyValue("--motion-y")
+  ]);
+  expect(offsets).toEqual(["0px", "0px"]);
+});
+
+test("bubbles drift toward the top while they form", async ({ page }) => {
+  await page.addInitScript(() => { window.DeviceMotionEvent = class extends Event {}; });
+  await page.clock.install();
+  await page.goto("/");
+  for (const x of [0, 6, -6]) {
+    await page.evaluate((x) => {
+      const event = new Event("devicemotion");
+      event.acceleration = { x, y: 0, z: 0 };
+      window.dispatchEvent(event);
+    }, x);
+    await page.clock.runFor(120);
+  }
+  const positions = await page.locator(".bubble").first().evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 200;
+    const start = element.getBoundingClientRect().top;
+    animation.currentTime = 1200;
+    const end = element.getBoundingClientRect().top;
+    return { start, end };
+  });
+  expect(positions.end).toBeLessThan(positions.start - 20);
 });
 
 test("tapping adds bubbles without removing existing floating bubbles", async ({ page }) => {
