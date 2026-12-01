@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="A small glimpse into your deeply inconvenient future. Shake for a worse one.">
+    <title>Pessimistic Prism</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <main id="void" aria-label="Pessimistic Prism. Tap the darkness for a prediction." tabindex="0">
+      <div class="oracle">
+        <div class="identity" aria-hidden="true">
+          <svg class="prism" viewBox="0 0 64 58" fill="none">
+            <path d="M32 3 61 54H3L32 3Z M32 3v34m0 0L3 54m29-17 29 17" />
+          </svg>
+          <p>Pessimistic Prism</p>
+        </div>
+        <div id="fortune-stage" aria-live="polite" aria-atomic="true">
+          <p id="fortune"></p>
+          <p id="provenance"></p>
+        </div>
+      </div>
+    </main>
+
+    <footer id="controls" inert>
+      <p id="hint">Shake your phone. Or tap the darkness.</p>
+      <div class="actions">
+        <button id="motion" type="button" hidden>Enable shaking</button>
+        <button id="profession-button" type="button">Personalise the misery</button>
+      </div>
+      <p id="status" role="status"></p>
+    </footer>
+
+    <dialog id="profession-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+      <form id="profession-form">
+        <p class="eyebrow">LET'S MAKE THIS PERSONAL</p>
+        <h1 id="dialog-title">Misery loves specifics.</h1>
+        <p id="dialog-description">What do you do for a living?<br>The void would like to weaponise it.</p>
+        <label for="profession">Your daily burden</label>
+        <select id="profession" name="profession">
+          <option value="">Just existing / keep it general</option>
+        </select>
+        <button class="submit" type="submit">That's me. Make it worse.</button>
+        <button id="skip" class="skip" type="button">My life is already specific enough</button>
+        <p class="fine-print">A joke, not a prophecy. Rude language included.<br>Your choice stays on this device.</p>
+      </form>
+    </dialog>
+    <noscript>This particular disappointment requires JavaScript. Enable it to meet the void.</noscript>
+  </body>
+</html>
