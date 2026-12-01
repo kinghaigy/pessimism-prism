@@ -108,6 +108,8 @@ button:focus-visible, select:focus-visible { outline: 2px solid #fff; outline-of
 #profession-options { max-height: 30svh; overflow-y: auto; }
 #profession-options label { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; color: #eee9f2; font-size: 14px; cursor: pointer; }
 #profession-options input { width: 18px; height: 18px; flex-shrink: 0; accent-color: #b5a2cf; }
+.general-option { display: flex; align-items: center; gap: 12px; min-height: 44px; color: #eee9f2; font-size: 14px; cursor: pointer; }
+.general-option input { width: 18px; height: 18px; accent-color: #b5a2cf; }
 dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 40px); padding: 34px 28px 25px; border: 1px solid #39333f; border-radius: 12px; background: #0b090d; color: #eee9f2; text-align: center; }
 dialog::backdrop { background: rgb(0 0 0 / 88%); backdrop-filter: blur(9px); }
 .eyebrow { color: #b5a2cf; font-size: 9px; letter-spacing: 0.2em; }

@@ -8,7 +8,7 @@ const stage = $("fortune-stage");
 const dialog = $("profession-dialog");
 const select = $("profession");
 const oracle = createOracle();
-let preferences = { professions: [], asked: false };
+let preferences = { professions: [], asked: false, includeGeneral: true };
 let storageNotice = "";
 let wakeNotice = "";
 let statusMessage = "";
@@ -109,6 +109,7 @@ for (const { id, label } of professions) {
 }
 
 function syncProfessions() {
+  $("include-general").checked = preferences.includeGeneral;
   for (const input of select.querySelectorAll("input")) {
     input.checked = preferences.professions.includes(input.value);
   }
@@ -124,6 +125,7 @@ function openProfessions() {
 $("profession-button").addEventListener("click", openProfessions);
 $("clear-professions").addEventListener("click", () => {
   for (const input of select.querySelectorAll("input")) input.checked = false;
+  $("include-general").checked = true;
 });
 
 function between(min, max) {
@@ -159,7 +161,7 @@ function draw(userInitiated = true, preserveBubbles = false) {
   clearTimeout(initialTimer);
   clearTimeout(transitionTimer);
   if (userInitiated) $("intro").hidden = true;
-  const result = oracle.draw(preferences.professions);
+  const result = oracle.draw(preferences.professions, preferences.includeGeneral);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const exitDuration = reduced || !hasFortune ? 0 : between(300, 650);
   const oldAngle = parseFloat(stage.style.getPropertyValue("--angle")) || 0;
@@ -328,6 +330,7 @@ $("profession-form").addEventListener("submit", (event) => {
   event.preventDefault();
   preferences = {
     professions: [...select.querySelectorAll("input:checked")].map((input) => input.value),
+    includeGeneral: $("include-general").checked,
     asked: true
   };
   savePreferences();

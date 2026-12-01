@@ -288,7 +288,37 @@ test("intro dismisses on tap and multiple professions persist through visible co
   await page.getByRole("button", { name: "Misery customisation", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Teacher / educator", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Electrician", exact: true })).toBeChecked();
-  await expect(page.getByRole("checkbox")).toHaveCount(24);
+  await expect(page.getByRole("checkbox")).toHaveCount(28);
+});
+
+test("new misery sources blend with general and the blend choice persists", async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.99; });
+  await awaken(page);
+  await page.getByRole("button", { name: "Misery customisation" }).click();
+  await expect(page.getByRole("checkbox", { name: "Blend in general misery" })).toBeChecked();
+  for (const name of ["Parent", "Christmas with in-laws", "Farmer"]) {
+    await page.getByRole("checkbox", { name, exact: true }).check();
+  }
+  await page.locator(".submit").click();
+  await page.clock.runFor(700);
+  const { general, professions } = await import("../../src/fortunes.js");
+  expect(professions.find((p) => p.id === "parent").fortunes).toContain(
+    await page.locator("#fortune").getAttribute("aria-label")
+  );
+  await tap(page);
+  expect(general).toContain(await page.locator("#fortune").getAttribute("aria-label"));
+  await page.getByRole("button", { name: "Misery customisation" }).click();
+  await page.getByRole("checkbox", { name: "Blend in general misery" }).uncheck();
+  await page.locator(".submit").click();
+  await page.reload();
+  await page.clock.runFor(5000);
+  await page.getByRole("button", { name: "Misery customisation" }).click();
+  await expect(page.getByRole("checkbox", { name: "Blend in general misery" })).not.toBeChecked();
+  for (const name of ["Parent", "Christmas with in-laws", "Farmer"]) {
+    await expect(page.getByRole("checkbox", { name, exact: true })).toBeChecked();
+  }
+  await page.getByRole("button", { name: "Clear all / general misery only" }).click();
+  await expect(page.getByRole("checkbox", { name: "Blend in general misery" })).toBeChecked();
 });
 
 test("clear triangle retains its rotated and tilted transform after animation completes", async ({ page }) => {

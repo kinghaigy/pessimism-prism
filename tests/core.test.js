@@ -88,14 +88,27 @@ test("reset discards partial movement when returning from a background tab or di
 
 test("preferences accept valid choices and expose corrupt, obsolete or blocked storage to the UI", () => {
   const storage = (value) => ({ getItem: () => value });
-  assert.deepEqual(readPreferences(storage(null)), { professions: [], asked: false });
-  assert.deepEqual(readPreferences(storage('{"profession":"teacher","asked":true}')), { professions: ["teacher"], asked: true });
+  assert.deepEqual(readPreferences(storage(null)), { professions: [], asked: false, includeGeneral: true });
+  assert.deepEqual(readPreferences(storage('{"profession":"teacher","asked":true}')), { professions: ["teacher"], asked: true, includeGeneral: true });
   assert.deepEqual(readPreferences(storage('{"professions":["teacher","electrician","teacher"],"asked":true}')),
-    { professions: ["teacher", "electrician"], asked: true });
+    { professions: ["teacher", "electrician"], asked: true, includeGeneral: true });
+  assert.deepEqual(readPreferences(storage('{"professions":["parent"],"asked":true,"includeGeneral":false}')),
+    { professions: ["parent"], asked: true, includeGeneral: false });
   for (const value of ["null", "{broken", "[]", '{"profession":"ghost","asked":true}', '{"profession":"teacher","asked":"yes"}']) {
     assert.throws(() => readPreferences(storage(value)));
   }
   assert.throws(() => readPreferences({ getItem() { throw new Error("blocked"); } }), /blocked/);
+});
+
+test("general misery blends with every new source and can be disabled or restored", () => {
+  for (const id of ["parent", "christmas-inlaws", "farmer"]) {
+    const oracle = createOracle(() => 0.99);
+    assert.equal(oracle.draw([id], true).profession.id, id);
+    assert.equal(oracle.draw([id], true).profession, null);
+    for (let i = 0; i < 4; i++) assert.equal(oracle.draw([id], false).profession.id, id);
+    assert.equal(oracle.draw([id], true).profession, null);
+  }
+  assert.equal(createOracle().draw([], false).profession, null, "empty selection still provides a fortune");
 });
 
 test("multiple professions rotate through selected jobs and still include general predictions", () => {

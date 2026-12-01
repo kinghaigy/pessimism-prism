@@ -24,7 +24,7 @@ export function createOracle(random = Math.random) {
   }
 
   return {
-    draw(professionIds = []) {
+    draw(professionIds = [], includeGeneral = true) {
       const ids = typeof professionIds === "string" ? [professionIds] : professionIds;
       const selected = professions.filter(({ id }) => ids.includes(id));
       const key = selected.map(({ id }) => id).join(",");
@@ -32,7 +32,7 @@ export function createOracle(random = Math.random) {
       if (changed) professionCursor = 0;
       const profession = selected[professionCursor % selected.length];
       const professional = Boolean(profession) &&
-        (changed || !lastWasProfessional || random() < 0.55);
+        (!includeGeneral || changed || !lastWasProfessional || random() < 0.55);
       lastText = professional
         ? take(profession.id, profession.fortunes)
         : take("general", general);
@@ -101,13 +101,14 @@ export function createShakeDetector(onShake, {
 
 export function readPreferences(storage) {
   const raw = storage.getItem("pessimistic-prism");
-  if (!raw) return { professions: [], asked: false };
+  if (!raw) return { professions: [], asked: false, includeGeneral: true };
   const value = JSON.parse(raw);
   const ids = value?.professions ?? (typeof value?.profession === "string"
     ? (value.profession ? [value.profession] : []) : null);
   if (!value || typeof value !== "object" || typeof value.asked !== "boolean" ||
-      !Array.isArray(ids) || !ids.every((id) => professions.some((p) => p.id === id))) {
+      !Array.isArray(ids) || !ids.every((id) => professions.some((p) => p.id === id)) ||
+      (value.includeGeneral !== undefined && typeof value.includeGeneral !== "boolean")) {
     throw new Error("Invalid saved preferences");
   }
-  return { professions: [...new Set(ids)], asked: value.asked };
+  return { professions: [...new Set(ids)], asked: value.asked, includeGeneral: value.includeGeneral ?? true };
 }

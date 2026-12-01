@@ -1,6 +1,6 @@
 # Pessimism Prism
 
-A miserable little oracle: **80 generic predictions and 288 job-specific predictions across 24 professions**. Original rude, occasionally sweary, mildly gross comedy about minor inconveniences. No accounts, trackers, remote fonts, or runtime dependencies.
+A miserable little oracle: **80 generic predictions and 336 targeted predictions across 27 work and life categories**. Original rude, occasionally sweary, mildly gross comedy about minor inconveniences. No accounts, trackers, remote fonts, or runtime dependencies.
 
 **Live:** https://kinghaigy.github.io/pessimistic-prism/
 
@@ -10,7 +10,7 @@ The page opens with a small "Tap or shake" overlay which disappears on the first
 
 Each recognised shake/movement during shaking, tap, or keyboard request renews a 30-second screen-awake window using Screen Wake Lock. It is released after inactivity or when the page is hidden. Browsers cannot directly reset the operating system's screen timeout; if Wake Lock is unsupported or denied, an accessible status explains that the device timeout still applies. Support and power-saving restrictions vary by browser.
 
-After three user-requested predictions, the void asks for your professions. Choose as many as apply; targeted predictions cycle through the selected jobs, mixed with the general pool. Clear all for general misery only. Each pool is shuffled and exhausted before repeating, with no immediate repeat across refills. The visible **Misery customisation** button reopens the full list at any time; long-press/right-click or P also works. Choices and dismissal are saved only in this browser, and earlier single-profession choices migrate automatically. Blocked storage triggers an accessible announcement and choices work for the current visit.
+After three user-requested predictions, the void asks for your misery sources. Choose as many work and life categories as apply; targeted predictions cycle through the selected sources. **Blend in general misery** is on by default for every combination, and can be switched off. Clear all restores general misery only; an empty selection always provides general predictions even if the blend is off. Each pool is shuffled and exhausted before repeating, with no immediate repeat across refills. The visible **Misery customisation** button reopens the full list at any time; long-press/right-click or P also works. Choices and dismissal are saved only in this browser, and earlier single-profession choices migrate automatically with general blending enabled. Blocked storage triggers an accessible announcement and choices work for the current visit.
 
 Motion listeners are installed immediately at startup. Browsers without a permission gate can shake from the start, even before the first automatic fortune. iOS requires a user gesture and native permission approval: the first tap in the darkness requests permission, without an extra enable button. A website cannot bypass that restriction or request permission from a shake. Denials/errors are announced accessibly without adding visible UI; tap/keyboard remain available. HTTPS and device/browser support are required. Hold on to your phone. Physical shaking sensitivity varies by device; automated checks use synthetic sensor events, not physical hardware.
 
@@ -53,4 +53,12 @@ All jokes are newly written, not copied from lists, forums, or the sources below
 - [GitHub Desktop known issues](https://github.com/desktop/desktop/blob/development/docs/known-issues.md): authentication, permissions, certificates, and display quirks informed the IT/developer tone.
 - [MDN motion permission](https://github.com/mdn/content/blob/main/files/en-us/web/api/devicemotionevent/requestpermission_static/index.md): permission must be requested during a user gesture, informing the explicit enable button and fallback.
 
-Professions: teacher, electrician, plumber, carpenter, mechanic, builder, nurse, chef, barista, hospitality, retail, software developer, IT support, designer, office/admin, accountant, hairdresser, delivery driver, cleaner, engineer, photographer, student, gardener, and freelancer.
+### Work and life additions
+
+Parent, Christmas with in-laws, and Farmer each add 16 original predictions. Farming is now separate from gardening; the existing gardener selection keeps its ID and content. Research for these additions used public project discussions after parenting, relationships, and agricultural-extension websites failed DNS resolution:
+
+- [Baby Buddy timer context discussion](https://github.com/babybuddy/babybuddy/issues/575) describes juggling feeding, sleeping and tummy-time timers; this grounded the forgotten feeding-timer joke. Other parent situations (bedtime negotiations, lunchboxes, preferred cups) are original observational comedy.
+- [Tandoor holiday menu planning](https://github.com/TandoorRecipes/recipes/issues/1144) describes Christmas meal components, dietary preferences and coordinating preparation times. This grounded competing oven requirements, side-dish timing and fridge-space misery. The in-law dialogue is invented, not attributed to the discussion.
+- [farmOS asset timeline discussion](https://github.com/farmOS/farmOS/issues/308) describes tracking rain alongside plantings, animals and equipment. This grounded weather windows and farm record-keeping. The equipment and livestock mishaps are original everyday scenarios, not findings about their frequency.
+
+Sources: teacher, electrician, plumber, carpenter, mechanic, builder, nurse, chef, barista, hospitality, retail, software developer, IT support, designer, office/admin, accountant, hairdresser, delivery driver, cleaner, engineer, photographer, student, gardener, parent, Christmas with in-laws, farmer, and freelancer.
